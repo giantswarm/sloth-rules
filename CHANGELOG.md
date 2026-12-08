@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Update architect to v10.18.0 (giantswarm/sloth-rules#472)
 - Update actions/create-github-app-token to v3.4.0 (giantswarm/sloth-rules#473)
 
+### Fixed
+
+- Fix the Karpenter uptime SLI (`KarpenterServiceDegraded`). It now counts the not-ready scrapes of the Karpenter controller pods per cluster, and the alert no longer has a `pod` label. The previous query compared per pod, so a pod with only a few scrapes, one of them not ready, kept the alert firing for up to six hours, and it only looked at `kube-system`, where it matched the `karpenter-taint-remover` DaemonSet instead of the controller, which runs in the `karpenter` namespace.
+
 ## [0.50.0] - 2026-08-31
 
 ### Changed
