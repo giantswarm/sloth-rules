@@ -13,5 +13,15 @@ cluster_type: workload_cluster
 description: "Karpenter SLO"
 objective: 80
 topic: kubernetes
-errorQuery: '{{`sum(avg_over_time(kube_pod_status_ready{condition="false", namespace="kube-system", pod=~"karpenter.*", pod!~"karpenter-renewer-.*", provider=~`}}{{ include "cloud.providers" .}}{{`}[{{.window}}])) by (pod, cluster_id, cluster_type, customer, installation, pipeline, provider, region)`}}'
-totalQuery: '{{`sum(avg_over_time(kube_pod_status_ready{namespace="kube-system", pod=~"karpenter.*", pod!~"karpenter-renewer-.*", provider=~`}}{{ include "cloud.providers" .}}{{`}[{{.window}}])) by (pod, cluster_id, cluster_type, customer, installation, pipeline, provider, region)`}}'
+# number of scrapes in which a pod of the Karpenter controller Deployment was not ready.
+# Counted per cluster with sum_over_time: a ratio per pod, or an average per series, lets a pod with
+# only a few scrapes (new, short-lived, or reported again after a kube-state-metrics restart)
+# dominate the ratio for the whole window.
+# The pod regex matches the generated names of pods of a Deployment called karpenter (the suffix
+# alphabet Kubernetes uses), not the karpenter-taint-remover DaemonSet or Job pods.
+# Clusters whose Deployment is younger than one hour are skipped: they have too few scrapes for
+# the pods' start-up not to count as an outage. last_over_time keeps that check in place while
+# kube-state-metrics restarts.
+errorQuery: '{{`sum(sum_over_time(kube_pod_status_ready{condition="false", namespace=~"karpenter|kube-system", pod=~"karpenter-[bcdfghjklmnpqrstvwxz2456789]{6,10}-[bcdfghjklmnpqrstvwxz2456789]{5}", provider=~`}}{{ include "cloud.providers" .}}{{`}[{{.window}}])) by (cluster_id, cluster_type, customer, installation, pipeline, provider, region) and on (cluster_id) (time() - max by (cluster_id) (last_over_time(kube_deployment_created{namespace=~"karpenter|kube-system", deployment="karpenter"}[10m])) > 3600)`}}'
+# total number of scrapes of the Karpenter controller pods
+totalQuery: '{{`sum(sum_over_time(kube_pod_status_ready{namespace=~"karpenter|kube-system", pod=~"karpenter-[bcdfghjklmnpqrstvwxz2456789]{6,10}-[bcdfghjklmnpqrstvwxz2456789]{5}", provider=~`}}{{ include "cloud.providers" .}}{{`}[{{.window}}])) by (cluster_id, cluster_type, customer, installation, pipeline, provider, region)`}}'
